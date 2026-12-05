@@ -82,3 +82,23 @@ npm run test:smoke
 ```
 
 Kurulu Chromium kullanmak için `CHROMIUM_EXECUTABLE` değişkenini tarayıcının tam yoluna ayarlayın.
+
+## Klinik iş akışları
+
+- **Klinik dosya.** Yapılandırılmış muayene, alerji uyarıları, kilo geçmişi, reçete, tetkik istemi ve sonuç kaydı. Reçete tesliminde seçilen ürün ve partiden çıkış yapılır. PDF, PNG ve JPEG ekleri çevrimdışı da eklenebilir. Dosya sınırı 200 KB'dir. Aşı karnesi hasta detayından yazdırılabilir veya PDF olarak kaydedilebilir.
+- **Randevular.** Gün ve hafta görünümü, hekim filtresi, oda ve hekim çakışması, haftalık tekrar, kapalı zaman ve randevusuz kabul. Günlük kabul panosu planlandı, geldi, muayenede ve tamamlandı durumlarını gösterir. Aşı hatırlatmaları ekranından randevuya hatırlatma eklenebilir. Tarihi değiştirilen randevu için yeni hatırlatma planlanır. Sunucu eski tarihe bağlı gönderimi iptal eder.
+- **Hizmet ve tahsilat.** TL fiyatlı hizmet kataloğu, çok satırlı teklif, hizmet dökümü, kısmi tahsilat ve gider kaydı. Teklif ve hizmet dökümü yazdırılabilir. Resmî e-belge ve çevrimiçi ödeme için harici sağlayıcı bağlantısı gereklidir.
+- **Stok.** Tedarikçi, parti, son kullanma tarihi ile giriş ve çıkış. Reçete teslim ekranı süresi dolmuş partileri sunmaz. Çevrimdışı cihazlar arasında çakışma oluşursa stok bakiyesi ve randevu görünümleri uyarı verir.
+- **Raporlar.** Aylık tahsilat, gider, randevu, tamamlanan işlem ve iptaller. Hekim bazında sonuçları CSV olarak dışa aktarın.
+
+### Sahip hesabı ve personel erişimi
+
+Firebase Auth Email/Password etkin olmalı. İlk yönetici için Firestore'da clinics/{clinicId}/staff/{uid} belgesine role alanı olarak admin yazın. Mevcut rol alanı olmayan üyeler eski personel davranışıyla çalışır. Yönetici **Personel ve denetim** ekranında Firebase UID üzerinden ekip rollerini ve son 100 denetim kaydını yönetebilir. Roller yazma yetkisini sınırlar. Klinik ekibinin okuma erişimi klinik üyeliği kapsamındadır. Cihaz çevrimdışıyken son doğrulanan rol kullanılır.
+
+**Sahip erişimi ve mesajlar** ekranı, bir hasta için yedi gün geçerli tek kullanımlık davet üretir. Daveti alan kişi hesabındaki e-postayı doğruladıktan sonra paylaşılan hasta özetini açabilir. Klinik, aşı tarihlerini ayrıca seçerek paylaşabilir ve erişimi kapatabilir. Sahip mesaj veya randevu talebi iletebilir. Randevu talebi klinik ekibi tarafından değerlendirilir. Bu akışın Firebase Functions, Auth ve Firestore ile çevrimiçi çalışması gerekir.
+
+### Dışarıdan rapor okuma
+
+**clinicMonthlyReport**, Firebase Functions callable protokolünde yönetici hesabıyla erişilebilen bir rapor uç noktasıdır. clinicId ve month alanları gönderilir. Ay biçimi YYYY-AA'dır. Yanıt tahsilat ve gideri kuruş cinsinden, randevu sonuçlarını adet olarak verir. Firebase ID belirteci ve klinikte admin üyeliği gerekir. Dağıtımda firestore:indexes hedefini de yayımlayın. Rapor, 2.000 aylık mali hareket veya 5.000 randevu olayını aşan sorguyu açık hatayla durdurur.
+
+Bulut pilotunda kuralları, rol ayrımını, iki farklı sahip hesabıyla veri izolasyonunu ve gerçek e-posta ile mobil bildirim teslimini test edin. Çevrimdışı klinik iş akışları npm run test:smoke ile çalıştırılır.

@@ -36,3 +36,7 @@ Performans için kayıtları klinik ve hasta kimliğiyle sorgula, listeyi sayfal
 | Hatırlatmalar | Aşı zamanı, e-posta ve mobil bildirim tercihleri. Randevu hatırlatmaları sonraki aşamada | Aşı hatırlatması MVP’de |
 
 Stok yönetiminin bir sonraki adımı parti ve son kullanma tarihi takibidir. Klinik kayıttan otomatik stok düşümü için kullanılacak ürünün, partinin ve miktarın işlem sırasında açıkça seçilmesi gerekir.
+
+## Genişletilmiş MVP
+
+Klinik dosya, reçete teslimi, tetkik, belge, aşı karnesi, randevu ve kabul, hizmet dökümü ve tahsilat, parti bazlı stok, rapor, sahip daveti ve denetim ekranları eklendi. Canlı pilot için Firebase bağlantısı, erişim kurallarının Emulator Suite senaryoları ve gerçek e-posta ile mobil gönderimin doğrulanması gerekiyor. Resmî e-belge, ödeme sağlayıcısı, harici laboratuvar, SMS ve dış sistem webhook'ları için sağlayıcı ve iş akışı seçimi açık.

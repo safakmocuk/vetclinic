@@ -7,7 +7,7 @@ import { chromium } from 'playwright-core';
 const port = Number(process.env.VETCLINIC_TEST_PORT || 4317);
 const origin = 'http://127.0.0.1:' + port;
 
-test('owner cards, care calendar and reminders persist offline', { timeout: 45000 }, async () => {
+test('clinic records, scheduling, billing, reports and care plans work offline', { timeout: 45000 }, async () => {
   const server = spawn(process.execPath, [
     'node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--bypass-lock',
   ], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -88,6 +88,90 @@ test('owner cards, care calendar and reminders persist offline', { timeout: 4500
       await page.getByText('Dış parazit · Dış parazit kontrolü').waitFor();
       const reopened = await owners();
       await reopened.getByRole('button', { name: /^Bulut/ }).waitFor();
+      await click('Klinik dosya');
+      async function openClinical(kind) {
+        await click('Dosya kaydı');
+        await page.locator('select[name="clinicalKind"]').selectOption(kind);
+      }
+      await openClinical('exam');
+      await page.getByLabel('Başvuru nedeni').fill('Kontrol muayenesi');
+      await page.getByLabel('Bulgular').fill('Muayene bulgusu');
+      await page.getByLabel('Alerji veya klinik uyarı').fill('Örnek klinik uyarı');
+      await click('Kaydet');
+      await page.locator('.clinical-alert').getByText('Örnek klinik uyarı', { exact: false }).waitFor();
+      await openClinical('weight');
+      await page.getByLabel('Kilo (kg)').fill('4.2');
+      await click('Kaydet');
+      await page.getByText('4,2 kg', { exact: true }).waitFor();
+      await openClinical('lab');
+      await page.getByLabel('Tetkik adı').fill('Hemogram');
+      await click('Kaydet');
+      await click('Sonuç ekle');
+      await page.getByLabel('Sonuç', { exact: true }).fill('Sonuç kaydı');
+      await click('Kaydet');
+      await page.getByText('Sonuç kaydı', { exact: true }).waitFor();
+      assert.equal(await page.getByText('Hemogram', { exact: true }).count(), 1);
+      await openClinical('prescription');
+      for (const [label, value] of [['İlaç', 'Örnek ilaç kaydı'], ['Doz', 'Hekim kaydı'], ['Uygulama yolu', 'Hekim kaydı'], ['Sıklık', 'Hekim kaydı'], ['Süre', 'Hekim kaydı']]) {
+        await page.getByLabel(label, { exact: true }).fill(value);
+      }
+      await click('Kaydet');
+      await click('İlaç teslimi');
+      await page.getByLabel('Teslim edilen miktar').fill('2');
+      await click('Teslimi kaydet ve stoktan düş');
+      await page.getByText('Stoktan teslim: 2', { exact: true }).waitFor();
+      await openClinical('document');
+      await page.locator('input[type="file"]').setInputFiles({ name: 'test.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });
+      await click('Kaydet');
+      const attachment = page.waitForEvent('download');
+      await click('Dosyayı indir');
+      assert.equal((await attachment).suggestedFilename(), 'test.pdf');
+
+      await click('Randevular');
+      async function addAppointment(reason) {
+        await click('Yeni randevu');
+        await page.locator('select[name="patient"]').selectOption({ label: 'Bulut · Zeynep Yılmaz' });
+        await page.getByLabel('Hekim', { exact: true }).fill('Test hekim');
+        await page.getByLabel('Oda', { exact: true }).fill('Oda 1');
+        await page.getByLabel('Başvuru nedeni').fill(reason);
+        await click('Kaydet');
+      }
+      await addAppointment('Planlanan kontrol');
+      await page.getByText('Planlanan kontrol', { exact: true }).waitFor();
+      await addAppointment('Çakışan kontrol');
+      await page.getByRole('alert').getByText('hekim veya oda dolu', { exact: false }).waitFor();
+      await click('Vazgeç');
+      await click('Geldi olarak işaretle');
+      await click('Muayenede olarak işaretle');
+      await click('Tamamlandı olarak işaretle');
+      await page.getByText('Tamamlandı', { exact: true }).waitFor();
+
+      await click('Hizmet ve tahsilat');
+      await click('Hizmet ekle');
+      await page.getByLabel('Hizmet adı').fill('Kontrol hizmeti');
+      await page.getByLabel('Tutar (TL)').fill('250.50');
+      await click('Kaydet');
+      await click('Yeni teklif');
+      await page.locator('select[name="patient"]').selectOption({ label: 'Bulut · Zeynep Yılmaz' });
+      await click('Kaydet');
+      await click('Bulut');
+      await click('Hizmet dökümüne dönüştür');
+      await click('Tahsilat ekle');
+      await page.getByLabel('Tutar (TL)').fill('150.25');
+      await click('Kaydet');
+      await page.getByRole('dialog').getByText(/100,25/).waitFor();
+      await click('Kapat');
+      await click('Klinik raporları');
+      await page.getByRole('row').filter({ hasText: 'Test hekim' }).waitFor();
+      const report = page.waitForEvent('download');
+      await click('CSV indir');
+      assert.match((await report).suggestedFilename(), /^klinik-raporu-/);
+
+      await page.reload();
+      await click('Klinik dosya');
+      await page.getByText('Sonuç kaydı', { exact: true }).waitFor();
+      await click('Hizmet ve tahsilat');
+      await page.getByRole('row').filter({ hasText: 'Bulut' }).getByText(/100,25/).waitFor();
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(origin + '/sahip');
       await page.getByRole('button', { name: /^Badem/ }).click();

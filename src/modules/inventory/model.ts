@@ -9,12 +9,16 @@ export type StockItem = {
   unit: string;
   initial: number;
   minimum: number;
+  supplier?: string;
 };
 
 export type StockMovement = {
   itemId: string;
   delta: number;
   note: string;
+  lot?: string;
+  expiry?: string;
+  prescriptionId?: string;
 };
 
 export type InventoryEvent =
@@ -37,11 +41,20 @@ export function inventoryRecords(events: Event[]) {
     }
   }
 
-  return [...items.values()].map(item => ({
-    ...item,
-    quantity: item.initial + (balances.get(item.id) ?? 0),
-    history: (movements.get(item.id) ?? []).sort((a, b) => b.time - a.time || b.id.localeCompare(a.id)),
-  })).sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+  return [...items.values()].map(item => {
+    const history = (movements.get(item.id) ?? []).sort((a, b) => a.time - b.time || a.id.localeCompare(b.id));
+    const lots = new Map<string, { lot: string; expiry: string; quantity: number }>();
+    lots.set('', { lot: '', expiry: '', quantity: item.initial });
+    for (const movement of history) {
+      const lot = movement.lot ?? '';
+      const expiry = movement.expiry ?? '';
+      const key = lot + '/' + expiry;
+      const bucket = lots.get(lot ? key : '') ?? { lot, expiry, quantity: 0 };
+      bucket.quantity += movement.delta;
+      lots.set(lot ? key : '', bucket);
+    }
+    return { ...item, quantity: item.initial + (balances.get(item.id) ?? 0), history: history.reverse(), lots: [...lots.values()] };
+  }).sort((a, b) => a.name.localeCompare(b.name, 'tr'));
 }
 
 const samples: StockItem[] = [

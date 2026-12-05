@@ -1,6 +1,9 @@
+import { VaccineCard } from './VaccineCard';
+import { appointments, clockTime } from '../appointments/model';
+import { ClinicalHistory } from '../clinical/Clinical';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Activity, ArrowDownToLine, Bird, CalendarDays, Cat, ChevronDown, ChevronLeft, ChevronRight, Dog, Ellipsis, HeartPulse, PawPrint, Plus, Search, Stethoscope, Syringe, Users } from 'lucide-react';
+import { Activity, ArrowDownToLine, Bird, Cat, ChevronDown, ChevronLeft, ChevronRight, Dog, Ellipsis, HeartPulse, PawPrint, Plus, Search, Stethoscope, Syringe, Users } from 'lucide-react';
 import { Modal } from '../../core/Modal';
 import type { ClinicModule, ModuleContext } from '../../core/modules';
 import { colors, demoEvents, formatDate, records, today } from '../../model';
@@ -11,11 +14,10 @@ import type { Owner } from './owners';
 const pages = [
   { id: 'patients', name: 'Hasta kayıtları', icon: PawPrint },
   { id: 'owners', name: 'Hasta sahipleri', icon: Users },
-  { id: 'appointments', name: 'Randevular', icon: CalendarDays },
   { id: 'exams', name: 'Muayeneler', icon: Stethoscope },
   { id: 'vaccines', name: 'Aşı takibi', icon: Syringe },
 ];
-const kindByPage: Record<string, Entry['kind']> = { Randevular: 'Randevu', Muayeneler: 'Muayene', 'Aşı takibi': 'Aşı' };
+const kindByPage: Record<string, Entry['kind']> = { Muayeneler: 'Muayene', 'Aşı takibi': 'Aşı' };
 const speciesList = ['Köpek', 'Kedi', 'Diğer'] as const;
 const normalized = (value: string) => value.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/\p{M}/gu, '');
 const speciesIcon = { Köpek: Dog, Kedi: Cat, Diğer: Bird };
@@ -102,6 +104,7 @@ function ClinicRecords({ page, events, ready, persist }: ModuleContext & { page:
   const [number, setNumber] = useState(0);
   const [selected, setSelected] = useState<string>();
   const [editing, setEditing] = useState<'new' | 'edit'>();
+  const [certificate, setCertificate] = useState(false);
   const [adding, setAdding] = useState(false);
   const [presetOwner, setPresetOwner] = useState<string>();
   const [more, setMore] = useState(false);
@@ -172,15 +175,20 @@ function ClinicRecords({ page, events, ready, persist }: ModuleContext & { page:
           {results.length === 0 && <p className="empty">{ready ? 'Hasta kaydı bulunamadı.' : 'Kayıtlar yükleniyor…'}</p>}
           <div className="panel-footer"><span>{results.length ? `${start + 1}–${Math.min(start + 6, results.length)} / ${results.length} kayıt` : '0 kayıt'}</span><div><button className="icon-button outline" disabled={start === 0} aria-label="Önceki sayfa" onClick={() => setNumber(start / 6 - 1)}><ChevronLeft size={17} /></button><button className="icon-button outline" disabled={start + 6 >= results.length} aria-label="Sonraki sayfa" onClick={() => setNumber(start / 6 + 1)}><ChevronRight size={17} /></button></div></div>
         </section> : <section className="panel clinical"><h2>{page}</h2>{clinical.length ? clinical.map(entry => <article key={entry.id}><div><strong>{data.patients.find(item => item.id === entry.patientId)?.name ?? 'Hasta'}</strong><p>{entry.note}</p></div><time>{formatDate(entry.date)}</time></article>) : <p className="empty">Henüz kayıt yok.</p>}</section>}
-    {patient && !editing && !adding && <Modal title={patient.name} close={() => setSelected(undefined)}>
+    {patient && !editing && !adding && !certificate && <Modal title={patient.name} close={() => setSelected(undefined)}>
       <div className="identity"><Avatar patient={patient} /><div><strong>{patient.species} {patient.breed && '· ' + patient.breed}</strong><small>{patient.owner} {patient.phone && '· ' + patient.phone}</small></div></div>
       <div className="patient-facts"><div><small>Yaş</small><strong>{ageOf(patient.birthDate)}</strong></div><div><small>Doğum tarihi</small><strong>{patient.birthDate ? formatDate(patient.birthDate) : 'Belirtilmedi'}</strong></div>
         {patient.features && <div><small>Özellikler</small><p>{patient.features}</p></div>}
       </div>
-      <div className="detail-actions"><button className="secondary" onClick={() => { setPresetOwner(undefined); setEditing('edit'); }}>Düzenle</button><button className="primary" onClick={() => setAdding(true)}><Plus size={17} /> Klinik kayıt</button></div>
+      <div className="detail-actions">{data.entries.some(entry => entry.patientId === patient.id && entry.kind === 'Aşı') && <button className="secondary" onClick={() => setCertificate(true)}>Aşı karnesi</button>}<button className="secondary" onClick={() => { setPresetOwner(undefined); setEditing('edit'); }}>Düzenle</button><button className="primary" onClick={() => setAdding(true)}><Plus size={17} /> Klinik kayıt</button></div>
       <h3>Klinik geçmişi</h3>{data.entries.filter(entry => entry.patientId === patient.id).map(entry => <div key={entry.id} className="history"><strong>{entry.kind}</strong><time>{formatDate(entry.date)}</time><p>{entry.note}</p></div>)}
-      {!data.entries.some(entry => entry.patientId === patient.id) && <p>Henüz klinik kaydı yok.</p>}
+      {appointments(events).filter(item => item.patientId === patient.id).map(item => <div className="history" key={item.id}>
+        <strong>Randevu · {item.stage}</strong><time>{formatDate(item.date)} · {clockTime(item.start)}</time><p>{item.reason}</p>
+      </div>)}
+      <ClinicalHistory events={events} patientId={patient.id} />
+      {!events.some(event => event.type === 'clinical-record' && event.value.patientId === patient.id) && !data.entries.some(entry => entry.patientId === patient.id) && <p>Henüz klinik kaydı yok.</p>}
     </Modal>}
+    {patient && certificate && <VaccineCard patient={patient} entries={data.entries} close={() => setCertificate(false)} />}
     {editing && <PatientForm owners={ownerGroups} presetOwner={presetOwner} patient={editing === 'edit' ? patient : undefined} close={() => setEditing(undefined)} save={async value => {
       await persist({ id: crypto.randomUUID(), type: 'patient', time: Date.now(), value }); setEditing(undefined);
     }} />}

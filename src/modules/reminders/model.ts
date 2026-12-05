@@ -3,7 +3,8 @@ export type CareKind = typeof careKinds[number];
 
 export type VaccineReminder = {
   patientId: string;
-  kind?: CareKind;
+  appointmentId?: string;
+  kind?: CareKind | 'Randevu';
   vaccine: string;
   dueDate: string;
   sendOn: string;

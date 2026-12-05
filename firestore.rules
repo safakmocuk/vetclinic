@@ -5,6 +5,16 @@ service cloud.firestore {
       return request.auth != null &&
         exists(/databases/$(database)/documents/clinics/$(clinic)/staff/$(request.auth.uid));
     }
+    function canWrite(clinic, kind) {
+      let role = get(/databases/$(database)/documents/clinics/$(clinic)/staff/$(request.auth.uid)).data.get('role', 'legacy');
+      let finance = kind in ['service', 'bill', 'payment', 'expense'];
+      return role in ['admin', 'legacy'] ||
+        (role == 'vet' && !finance) ||
+        (role == 'reception' && (finance || kind in ['patient', 'appointment', 'schedule-block', 'vaccine-reminder']));
+    }
+    match /clinics/{clinic}/staff/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+    }
     function validPatient(value) {
       return value.keys().hasOnly(['id', 'name', 'species', 'breed', 'owner', 'ownerId', 'birthDate', 'features', 'phone', 'chip', 'date', 'status', 'color']) &&
         value.id is string && value.id.size() <= 80 &&
@@ -30,26 +40,32 @@ service cloud.firestore {
         value.note is string && value.note.size() > 0 && value.note.size() <= 1000;
     }
     function validStockItem(value) {
-      return value.keys().hasOnly(['id', 'name', 'category', 'unit', 'initial', 'minimum']) &&
+      return value.keys().hasOnly(['id', 'name', 'category', 'unit', 'initial', 'minimum', 'supplier']) &&
         value.id is string && value.id.size() > 0 && value.id.size() <= 80 &&
         value.name is string && value.name.size() > 0 && value.name.size() <= 100 &&
         value.category in ['Aşı', 'İlaç', 'Sarf malzemesi', 'Diğer'] &&
         value.unit is string && value.unit.size() > 0 && value.unit.size() <= 24 &&
+        text(value.get('supplier', ''), 120) &&
         value.initial is int && value.initial >= 0 && value.initial <= 1000000 &&
         value.minimum is int && value.minimum >= 0 && value.minimum <= 1000000;
     }
     function validStockMovement(value) {
-      return value.keys().hasOnly(['itemId', 'delta', 'note']) &&
+      return value.keys().hasOnly(['itemId', 'delta', 'note', 'lot', 'expiry', 'prescriptionId']) &&
         value.itemId is string && value.itemId.size() > 0 && value.itemId.size() <= 80 &&
+        text(value.get('lot', ''), 80) && text(value.get('prescriptionId', ''), 80) &&
+        (value.get('prescriptionId', '') == '' || value.delta < 0) &&
+        (value.get('expiry', '') == '' || (value.get('lot', '') != '' && date(value.expiry))) &&
         value.delta is int && value.delta != 0 && value.delta >= -1000000 && value.delta <= 1000000 &&
         value.note is string && value.note.size() > 0 && value.note.size() <= 240;
     }
     function validVaccineReminder(value) {
-      return value.keys().hasOnly(['patientId', 'kind', 'vaccine', 'dueDate', 'sendOn', 'email', 'push', 'code']) &&
+      return value.keys().hasOnly(['patientId', 'appointmentId', 'kind', 'vaccine', 'dueDate', 'sendOn', 'email', 'push', 'code']) &&
         value.patientId is string && value.patientId.size() > 0 && value.patientId.size() <= 80 &&
         value.vaccine is string && value.vaccine.size() > 0 && value.vaccine.size() <= 100 &&
         value.dueDate is string && value.dueDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
-        value.get('kind', 'Aşı') in ['Aşı', 'İç parazit', 'Dış parazit'] &&
+        value.get('kind', 'Aşı') in ['Aşı', 'İç parazit', 'Dış parazit', 'Randevu'] &&
+        (value.get('kind', 'Aşı') != 'Randevu' ||
+          (text(value.get('appointmentId', ''), 80) && value.appointmentId.size() > 0)) &&
         value.sendOn is string &&
         value.email is string && value.email.size() <= 254 &&
         (value.email == '' || value.email.matches('^[^ @]+@[^ @]+[.][^ @]+$')) &&
@@ -58,9 +74,95 @@ service cloud.firestore {
          (value.sendOn.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && (value.push || value.email != ''))) &&
         value.code is string && value.code.matches('^[a-f0-9-]{36}$');
     }
+    function text(value, limit) {
+      return value is string && value.size() <= limit;
+    }
+    function date(value) {
+      return value is string && value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+    function integer(value, min, max) {
+      return value is int && value >= min && value <= max;
+    }
+    function clinicalBase(value, fields) {
+      return value.keys().hasOnly(['patientId', 'date', 'kind', 'recordId'].concat(fields)) &&
+        text(value.patientId, 80) && text(value.get('recordId', ''), 80) && date(value.date);
+    }
+    function validClinical(value) {
+      return
+        (value.kind == 'exam' &&
+         clinicalBase(value, ['complaint', 'findings', 'diagnosis', 'plan', 'alerts']) &&
+         text(value.complaint, 1000) && value.complaint.size() > 0 &&
+         text(value.findings, 2000) && text(value.diagnosis, 1000) &&
+         text(value.plan, 2000) && text(value.alerts, 300)) ||
+        (value.kind == 'weight' && clinicalBase(value, ['grams']) && integer(value.grams, 1, 5000000)) ||
+        (value.kind == 'prescription' &&
+         clinicalBase(value, ['drug', 'dose', 'route', 'frequency', 'duration', 'refills']) &&
+         text(value.drug, 120) && text(value.dose, 120) && text(value.route, 80) &&
+         text(value.frequency, 80) && text(value.duration, 80) && integer(value.refills, 0, 99)) ||
+        (value.kind == 'lab' && clinicalBase(value, ['test', 'result', 'unit', 'range', 'status']) &&
+         text(value.test, 120) && text(value.result, 1000) && text(value.unit, 40) && text(value.range, 120) &&
+         value.status in ['İstendi', 'Sonuçlandı']) ||
+        (value.kind == 'document' && clinicalBase(value, ['name', 'mime', 'data']) &&
+         text(value.name, 180) && value.mime in ['image/png', 'image/jpeg', 'application/pdf'] &&
+         text(value.data, 273068) && value.data.matches('^[A-Za-z0-9+/]+={0,2}$'));
+    }
+    function validAppointment(value) {
+      return value.keys().hasOnly(['id', 'patientId', 'date', 'start', 'duration', 'doctor', 'room', 'reason', 'stage', 'walkIn']) &&
+        text(value.id, 80) && text(value.patientId, 80) && date(value.date) &&
+        integer(value.start, 0, 1439) && integer(value.duration, 5, 480) && value.start + value.duration <= 1440 &&
+        text(value.doctor, 100) && text(value.room, 80) && text(value.reason, 500) &&
+        value.stage in ['Planlandı', 'Geldi', 'Muayenede', 'Tamamlandı', 'İptal'] && value.walkIn is bool;
+    }
+    function validBlock(value) {
+      return value.keys().hasOnly(['date', 'start', 'duration', 'doctor', 'room', 'reason']) &&
+        date(value.date) && integer(value.start, 0, 1439) && integer(value.duration, 5, 1440) &&
+        value.start + value.duration <= 1440 && text(value.doctor, 100) && text(value.room, 80) &&
+        (value.doctor != '' || value.room != '') && text(value.reason, 500);
+    }
+    function validService(value) {
+      return value.keys().hasOnly(['id', 'name', 'cents']) &&
+        text(value.id, 80) && text(value.name, 120) && value.name.size() > 0 && integer(value.cents, 0, 100000000);
+    }
+    function validBillLine(line) {
+      return line.keys().hasOnly(['name', 'cents', 'quantity']) &&
+        text(line.name, 120) && integer(line.cents, 0, 100000000) && integer(line.quantity, 1, 999);
+    }
+    function validBill(value) {
+      let lines = value.lines;
+      return value.keys().hasOnly(['id', 'patientId', 'date', 'status', 'lines']) &&
+        text(value.id, 80) && text(value.patientId, 80) && date(value.date) && value.status in ['Teklif', 'Hizmet dökümü'] &&
+        lines is list && integer(lines.size(), 1, 8) &&
+        validBillLine(lines[0]) &&
+        (lines.size() < 2 || validBillLine(lines[1])) &&
+        (lines.size() < 3 || validBillLine(lines[2])) &&
+        (lines.size() < 4 || validBillLine(lines[3])) &&
+        (lines.size() < 5 || validBillLine(lines[4])) &&
+        (lines.size() < 6 || validBillLine(lines[5])) &&
+        (lines.size() < 7 || validBillLine(lines[6])) &&
+        (lines.size() < 8 || validBillLine(lines[7]));
+    }
+    function validPayment(value) {
+      return value.keys().hasOnly(['billId', 'date', 'cents', 'method']) &&
+        text(value.billId, 80) && date(value.date) && integer(value.cents, 1, 799200000000) &&
+        value.method in ['Nakit', 'Kart', 'Havale'];
+    }
+    function validExpense(value) {
+      return value.keys().hasOnly(['date', 'cents', 'note']) &&
+        date(value.date) && integer(value.cents, 1, 100000000) && text(value.note, 120);
+    }
+    match /clinics/{clinic}/ownerRequests/{id} {
+      allow read: if staff(clinic);
+    }
+    match /ownerAccounts/{uid}/pets/{share} {
+      allow read: if request.auth != null && request.auth.uid == uid && request.auth.token.email_verified == true;
+      match /messages/{id} {
+        allow read: if request.auth != null && request.auth.uid == uid && request.auth.token.email_verified == true &&
+          exists(/databases/$(database)/documents/ownerAccounts/$(uid)/pets/$(share));
+      }
+    }
     match /clinics/{clinic}/events/{id} {
       allow read: if staff(clinic);
-      allow create: if staff(clinic) &&
+      allow create: if staff(clinic) && canWrite(clinic, request.resource.data.type) &&
         request.resource.data.keys().hasOnly(['id', 'actorUid', 'time', 'type', 'value']) &&
         request.resource.data.id == id &&
         request.resource.data.actorUid == request.auth.uid &&
@@ -69,7 +171,14 @@ service cloud.firestore {
          (request.resource.data.type == 'entry' && validEntry(request.resource.data.value)) ||
          (request.resource.data.type == 'stock-item' && validStockItem(request.resource.data.value)) ||
          (request.resource.data.type == 'stock-movement' && validStockMovement(request.resource.data.value)) ||
-         (request.resource.data.type == 'vaccine-reminder' && validVaccineReminder(request.resource.data.value)));
+         (request.resource.data.type == 'vaccine-reminder' && validVaccineReminder(request.resource.data.value)) ||
+         (request.resource.data.type == 'clinical-record' && validClinical(request.resource.data.value)) ||
+         (request.resource.data.type == 'appointment' && validAppointment(request.resource.data.value)) ||
+         (request.resource.data.type == 'schedule-block' && validBlock(request.resource.data.value)) ||
+         (request.resource.data.type == 'service' && validService(request.resource.data.value)) ||
+         (request.resource.data.type == 'bill' && validBill(request.resource.data.value)) ||
+         (request.resource.data.type == 'payment' && validPayment(request.resource.data.value)) ||
+         (request.resource.data.type == 'expense' && validExpense(request.resource.data.value)));
     }
   }
 }

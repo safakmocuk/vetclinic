@@ -1,3 +1,5 @@
+import { canWrite, roleLabels } from '../modules/staff/roles';
+import type { StaffRole } from '../modules/staff/roles';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, ChevronRight, CircleHelp, Cloud, CloudOff, Menu, PawPrint, RefreshCw, Smartphone } from 'lucide-react';
 import { Modal } from './Modal';
@@ -5,7 +7,7 @@ import { modules, moduleDemoEvents } from '../modules';
 import type { Event } from '../model';
 import { localRows, saveEvents } from '../storage';
 
-export function ClinicShell({ uid, clinicId }: { uid?: string; clinicId?: string }) {
+export function ClinicShell({ uid, clinicId, role }: { uid?: string; clinicId?: string; role?: StaffRole }) {
   const scope = uid ? 'clinic/' + clinicId + '/' + uid : 'demo';
   const [events, setEvents] = useState<Event[]>([]);
   const [pending, setPending] = useState(0);
@@ -34,8 +36,8 @@ export function ClinicShell({ uid, clinicId }: { uid?: string; clinicId?: string
     setSyncing(true);
     try {
       const { sync } = await import('../firebase');
-      await sync(scope, uid);
-      setSyncStatus('Senkronize');
+      const rejected = await sync(scope, uid);
+      setSyncStatus(rejected ? 'Eşitlenemeyen kayıt var' : 'Senkronize');
       channel.current?.postMessage('reload');
     } catch {
       setSyncStatus('Senkronizasyon bekliyor');
@@ -66,11 +68,18 @@ export function ClinicShell({ uid, clinicId }: { uid?: string; clinicId?: string
     };
   }, [reload, scope, synchronize]);
 
-  async function persist(event: Event) {
-    await saveEvents(scope, [event], Boolean(uid));
-    await reload();
+  async function persist(input: Event | Event[]) {
+    const changes = Array.isArray(input) ? input : [input];
+    if (role && changes.some(event => !canWrite(role, event.type))) {
+      setNotice('Personel rolünüz bu işlemi değiştiremez.');
+      throw new Error('Personel rolünüz bu işlem için yetkili değil.');
+    }
+    await saveEvents(scope, changes, Boolean(uid));
+    try {
+      await reload();
+      setNotice('Kayıt kaydedildi.');
+    } catch { setNotice('Kayıt saklandı, ancak görünüm yenilenemedi.'); }
     channel.current?.postMessage('reload');
-    setNotice('Kayıt kaydedildi.');
     void synchronize();
   }
 
@@ -87,7 +96,7 @@ export function ClinicShell({ uid, clinicId }: { uid?: string; clinicId?: string
       <div className="sidebar-bottom">
         <a href="/sahip"><Smartphone size={18} /> Sahip portalı <ArrowUpRight size={14} className="push" /></a>
         <button onClick={() => { setInfo(true); setDrawer(false); }}><CircleHelp size={18} /> Uygulama bilgisi</button>
-        <div className="profile"><span>VK</span><div><strong>{uid ? 'Klinik ekibi' : 'Örnek Klinik'}</strong><small>{uid ? 'Personel oturumu' : 'Demo çalışma alanı'}</small></div>{uid && <button className="text-button" onClick={() => { void import('../firebase').then(module => module.logout()).catch(() => setNotice('Oturum kapatılamadı.')); }}>Çıkış</button>}</div>
+        <div className="profile"><span>VK</span><div><strong>{uid ? 'Klinik ekibi' : 'Örnek Klinik'}</strong><small>{uid ? roleLabels[role ?? 'legacy'] : 'Demo çalışma alanı'}</small></div>{uid && <button className="text-button" onClick={() => { void import('../firebase').then(module => module.logout()).catch(() => setNotice('Oturum kapatılamadı.')); }}>Çıkış</button>}</div>
       </div>
     </aside>
     <div className="work">
@@ -100,7 +109,7 @@ export function ClinicShell({ uid, clinicId }: { uid?: string; clinicId?: string
         </div>
       </header>
       <main className="content">
-        <Screen key={moduleId} events={events} clinicId={uid ? clinicId : undefined} ready={ready} persist={persist} />
+        <Screen key={moduleId} events={events} role={role} clinicId={uid ? clinicId : undefined} ready={ready} persist={persist} />
         <p className="notice" role="status">{notice}</p>
       </main>
     </div>

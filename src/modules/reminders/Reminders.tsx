@@ -4,12 +4,16 @@ import { Bell, CalendarDays, Link, Plus } from 'lucide-react';
 import { Modal } from '../../core/Modal';
 import type { ClinicModule, ModuleContext } from '../../core/modules';
 import { formatDate, records, today } from '../../model';
+import { appointments } from '../appointments/model';
 import { CareCalendar } from './CareCalendar';
 import { careKinds, ownerLink } from './model';
 
 function Reminders({ events, ready, clinicId, persist, calendar = false }: ModuleContext & { calendar?: boolean }) {
   const [day, setDay] = useState<string>();
-  const [kind, setKind] = useState<typeof careKinds[number]>('Aşı');
+  const [kind, setKind] = useState<typeof careKinds[number] | 'Randevu'>('Aşı');
+  const [appointmentId, setAppointmentId] = useState('');
+  const appointmentList = appointments(events).filter(item => item.date >= today() && ['Planlandı', 'Geldi'].includes(item.stage));
+  const appointment = appointmentList.find(item => item.id === appointmentId) ?? appointmentList[0];
   const [scheduledDay, setScheduledDay] = useState<string>();
 
   const [adding, setAdding] = useState(false);
@@ -20,7 +24,7 @@ function Reminders({ events, ready, clinicId, persist, calendar = false }: Modul
   const [link, setLink] = useState('');
   const { patients, entries } = records(events);
   const reminders = events.filter(event => event.type === 'vaccine-reminder')
-    .filter(event => calendar || !event.value.kind || event.value.kind === 'Aşı')
+    .filter(event => calendar ? event.value.kind !== 'Randevu' : !event.value.kind || ['Aşı', 'Randevu'].includes(event.value.kind))
     .sort((a, b) => a.value.dueDate.localeCompare(b.value.dueDate));
   const visibleReminders = day ? reminders.filter(event => event.value.dueDate === day) : reminders;
   const hasChannels = emailEnabled || pushEnabled;
@@ -39,9 +43,10 @@ function Reminders({ events, ready, clinicId, persist, calendar = false }: Modul
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const read = (name: string) => String(data.get(name) ?? '').trim();
-    const dueDate = read('dueDate');
+    const dueDate = kind === 'Randevu' ? appointment?.date ?? '' : read('dueDate');
     const sendOn = hasChannels ? read('sendOn') : '';
-    if (!read('vaccine')) { setError('Uygulama adı gerekli.'); return; }
+    if (kind === 'Randevu' && !appointment) { setError('Önce bir randevu oluşturun.'); return; }
+    if (kind !== 'Randevu' && !read('vaccine')) { setError('Uygulama adı gerekli.'); return; }
     if (emailEnabled && !/^[^ @]+@[^ @]+[.][^ @]+$/.test(read('email'))) {
       setError('Geçerli bir sahip e-posta adresi girin.'); return;
     }
@@ -56,7 +61,9 @@ function Reminders({ events, ready, clinicId, persist, calendar = false }: Modul
       await persist({
         id: crypto.randomUUID(), time: Date.now(), type: 'vaccine-reminder',
         value: {
-          patientId: read('patient'), kind, vaccine: read('vaccine'), dueDate, sendOn,
+          patientId: kind === 'Randevu' && appointment ? appointment.patientId : read('patient'), kind,
+          vaccine: kind === 'Randevu' ? 'Veteriner randevusu' : read('vaccine'),
+          ...(kind === 'Randevu' && appointment ? { appointmentId: appointment.id } : {}), dueDate, sendOn,
           email: emailEnabled ? read('email') : '', push: pushEnabled, code: crypto.randomUUID(),
         },
       });
@@ -67,7 +74,7 @@ function Reminders({ events, ready, clinicId, persist, calendar = false }: Modul
   }
 
   return <>
-    <div className="page-heading"><div><h1>{calendar ? 'Bakım takvimi' : 'Aşı hatırlatmaları'}</h1><p>{calendar ? 'Aşı, iç ve dış parazit uygulamalarını planlayın.' : 'Yaklaşan aşı tarihleri için e-posta ve mobil bildirim planlayın.'}</p></div>
+    <div className="page-heading"><div><h1>{calendar ? 'Bakım takvimi' : 'Aşı hatırlatmaları'}</h1><p>{calendar ? 'Aşı, iç ve dış parazit uygulamalarını planlayın.' : 'Aşı ve randevular için e-posta ve mobil bildirim planlayın.'}</p></div>
       <button className="primary" disabled={!ready || !patients.length} onClick={() => openForm(day)}><Plus size={18} /> {calendar ? 'Uygulama planla' : 'Yeni hatırlatma'}</button>
     </div>
     {calendar && <CareCalendar day={day} selectDay={setDay} reminders={reminders} entries={entries} patients={patients} />}
@@ -84,11 +91,18 @@ function Reminders({ events, ready, clinicId, persist, calendar = false }: Modul
     </section>
     {adding && <Modal title={calendar ? "Uygulama planla" : "Yeni aşı hatırlatması"} close={() => { if (!busy) setAdding(false); }}>
       <form className="form" onSubmit={submit}>
-        <label>Hasta<select name="patient" required>{patients.map(patient => <option key={patient.id} value={patient.id}>{patient.name} · {patient.owner}</option>)}</select></label>
-        {calendar && <label>Uygulama türü<select name="careKind" value={kind} onChange={event => setKind(event.target.value as typeof kind)}>{careKinds.map(value => <option key={value}>{value}</option>)}</select></label>}
-        <label>{kind === 'Aşı' ? 'Aşı adı' : 'Uygulama adı'}<input name="vaccine" maxLength={100} required /></label>
+        <label>{calendar ? 'Uygulama türü' : 'Hatırlatma türü'}<select name="careKind" value={kind} onChange={event => setKind(event.target.value as typeof kind)}>
+          {(calendar ? careKinds : ['Aşı', 'Randevu']).map(value => <option key={value}>{value}</option>)}
+        </select></label>
+        {kind === 'Randevu' ? <label>Randevu<select value={appointment?.id ?? ''} onChange={event => setAppointmentId(event.target.value)} required>
+          {appointmentList.length === 0 && <option value="">Planlanmış randevu yok</option>}
+          {appointmentList.map(item => <option key={item.id} value={item.id}>{formatDate(item.date)} · {patients.find(patient => patient.id === item.patientId)?.name} · {item.reason}</option>)}
+        </select></label> : <>
+          <label>Hasta<select name="patient" required>{patients.map(patient => <option key={patient.id} value={patient.id}>{patient.name} · {patient.owner}</option>)}</select></label>
+          <label>{kind === 'Aşı' ? 'Aşı adı' : 'Uygulama adı'}<input name="vaccine" maxLength={100} required /></label>
+        </>}
         <div className="form-grid">
-          <label>{appointmentDate}<input type="date" name="dueDate" min={today()} defaultValue={scheduledDay} required /></label>
+          {kind !== 'Randevu' && <label>{appointmentDate}<input type="date" name="dueDate" min={today()} defaultValue={scheduledDay} required /></label>}
           {(!calendar || hasChannels) && <label>Hatırlatma tarihi<input type="date" name="sendOn" min={today()} defaultValue={scheduledDay} required /></label>}
         </div>
         <fieldset className="reminder-options"><legend>Gönderim kanalları</legend>

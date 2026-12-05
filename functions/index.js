@@ -112,7 +112,7 @@ async function deliver(key, job) {
   const date = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long', timeZone: 'Europe/Istanbul' }).format(new Date(job.expires));
   const kind = job.value.kind ?? 'Aşı';
   const title = kind + ' hatırlatması';
-  const label = kind === 'Aşı' ? 'aşı' : 'uygulama';
+  const label = kind === 'Aşı' ? 'aşı' : kind === 'Randevu' ? 'randevu' : 'uygulama';
   const origin = new URL(appOrigin.value()).origin;
   const preferences = new URL('/sahip', origin);
   preferences.hash = new URLSearchParams({ clinic: job.clinic, id: job.id, code: job.value.code }).toString();
@@ -157,6 +157,20 @@ async function processJob(ref) {
   let delivered = false;
   let invalidSubscription = false;
   try {
+    if (job.value.kind === 'Randevu') {
+      const matches = await db.collection('clinics').doc(job.clinic).collection('events')
+        .where('type', '==', 'appointment').where('value.id', '==', job.value.appointmentId).get();
+      const current = matches.docs.map(doc => ({ ...doc.data(), eventId: doc.id }))
+        .sort((a, b) => b.time - a.time || b.eventId.localeCompare(a.eventId))[0]?.value;
+      if (!current || current.date !== job.value.dueDate || current.stage !== 'Planlandı') {
+        await db.runTransaction(async tx => {
+          if ((await tx.get(ref)).data()?.lease === lease) {
+            tx.update(ref, { state: 'stopped', nextAttempt: FieldValue.delete(), lease: FieldValue.delete() });
+          }
+        });
+        return;
+      }
+    }
     await deliver(ref.id, job);
     delivered = true;
   } catch (error) {
@@ -183,3 +197,6 @@ export const sendVaccineReminders = onSchedule({
     await Promise.all(due.docs.slice(index, index + 10).map(doc => processJob(doc.ref)));
   }
 });
+
+export { answerOwnerRequest, publishOwnerShare, redeemOwnerShare, revokeOwnerShare, sendOwnerRequest } from './owner.js';
+export { clinicAudit, clinicMonthlyReport, listClinicStaff, setClinicStaff } from './staff.js';

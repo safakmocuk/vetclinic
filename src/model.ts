@@ -1,3 +1,6 @@
+import type { BillingEvent } from './modules/billing/model';
+import type { AppointmentEvent } from './modules/appointments/model';
+import type { ClinicalEvent } from './modules/clinical/model';
 import type { ReminderEvent } from './modules/reminders/model';
 import type { InventoryEvent } from './modules/inventory/model';
 
@@ -25,7 +28,7 @@ export type Entry = {
   note: string;
 };
 export type Event = { id: string; time: number } & (
-  { type: 'patient'; value: Patient } | { type: 'entry'; value: Entry } | InventoryEvent | ReminderEvent
+  { type: 'patient'; value: Patient } | { type: 'entry'; value: Entry } | InventoryEvent | ReminderEvent | ClinicalEvent | AppointmentEvent | BillingEvent
 );
 
 export const colors = ['green', 'orange', 'blue', 'pink', 'purple', 'sand'];
