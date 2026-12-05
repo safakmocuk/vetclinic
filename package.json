@@ -1,0 +1,28 @@
+{
+  "name": "vetclinic",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 3000 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 3000 --strictPort",
+    "check:functions": "node --check functions/index.js && node --check dist/sw.js && node -e \"import('./functions/index.js')\"",
+    "test:smoke": "node --test tests/clinic-smoke.mjs"
+  },
+  "dependencies": {
+    "firebase": "^13.4.0",
+    "idb": "^8.0.4",
+    "lucide-react": "^1.88.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "playwright-core": "^1.65.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}

@@ -1,0 +1,75 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function staff(clinic) {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/clinics/$(clinic)/staff/$(request.auth.uid));
+    }
+    function validPatient(value) {
+      return value.keys().hasOnly(['id', 'name', 'species', 'breed', 'owner', 'ownerId', 'birthDate', 'features', 'phone', 'chip', 'date', 'status', 'color']) &&
+        value.id is string && value.id.size() <= 80 &&
+        value.name is string && value.name.size() > 0 && value.name.size() <= 80 &&
+        value.species in ['Kedi', 'Köpek', 'Diğer'] &&
+        value.breed is string && value.breed.size() <= 80 &&
+        value.get('ownerId', '') is string && value.get('ownerId', '').size() <= 80 &&
+        value.get('features', '') is string && value.get('features', '').size() <= 500 &&
+        (value.get('birthDate', '') == '' || (value.get('birthDate', '') is string &&
+         value.get('birthDate', '').matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))) &&
+        value.owner is string && value.owner.size() > 0 && value.owner.size() <= 120 &&
+        value.phone is string && value.phone.size() <= 40 &&
+        value.chip is string && value.chip.size() <= 30 &&
+        value.date is string && value.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        value.status in ['Aktif', 'Takipte'] && value.color in ['green', 'orange', 'blue', 'pink', 'purple', 'sand'];
+    }
+    function validEntry(value) {
+      return value.keys().hasOnly(['id', 'patientId', 'kind', 'date', 'note']) &&
+        value.id is string && value.id.size() <= 80 &&
+        value.patientId is string && value.patientId.size() <= 80 &&
+        value.kind in ['Muayene', 'Aşı', 'Randevu', 'İç parazit', 'Dış parazit'] &&
+        value.date is string && value.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        value.note is string && value.note.size() > 0 && value.note.size() <= 1000;
+    }
+    function validStockItem(value) {
+      return value.keys().hasOnly(['id', 'name', 'category', 'unit', 'initial', 'minimum']) &&
+        value.id is string && value.id.size() > 0 && value.id.size() <= 80 &&
+        value.name is string && value.name.size() > 0 && value.name.size() <= 100 &&
+        value.category in ['Aşı', 'İlaç', 'Sarf malzemesi', 'Diğer'] &&
+        value.unit is string && value.unit.size() > 0 && value.unit.size() <= 24 &&
+        value.initial is int && value.initial >= 0 && value.initial <= 1000000 &&
+        value.minimum is int && value.minimum >= 0 && value.minimum <= 1000000;
+    }
+    function validStockMovement(value) {
+      return value.keys().hasOnly(['itemId', 'delta', 'note']) &&
+        value.itemId is string && value.itemId.size() > 0 && value.itemId.size() <= 80 &&
+        value.delta is int && value.delta != 0 && value.delta >= -1000000 && value.delta <= 1000000 &&
+        value.note is string && value.note.size() > 0 && value.note.size() <= 240;
+    }
+    function validVaccineReminder(value) {
+      return value.keys().hasOnly(['patientId', 'kind', 'vaccine', 'dueDate', 'sendOn', 'email', 'push', 'code']) &&
+        value.patientId is string && value.patientId.size() > 0 && value.patientId.size() <= 80 &&
+        value.vaccine is string && value.vaccine.size() > 0 && value.vaccine.size() <= 100 &&
+        value.dueDate is string && value.dueDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        value.get('kind', 'Aşı') in ['Aşı', 'İç parazit', 'Dış parazit'] &&
+        value.sendOn is string &&
+        value.email is string && value.email.size() <= 254 &&
+        (value.email == '' || value.email.matches('^[^ @]+@[^ @]+[.][^ @]+$')) &&
+        value.push is bool &&
+        ((value.sendOn == '' && value.email == '' && !value.push) ||
+         (value.sendOn.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && (value.push || value.email != ''))) &&
+        value.code is string && value.code.matches('^[a-f0-9-]{36}$');
+    }
+    match /clinics/{clinic}/events/{id} {
+      allow read: if staff(clinic);
+      allow create: if staff(clinic) &&
+        request.resource.data.keys().hasOnly(['id', 'actorUid', 'time', 'type', 'value']) &&
+        request.resource.data.id == id &&
+        request.resource.data.actorUid == request.auth.uid &&
+        request.resource.data.time is int &&
+        ((request.resource.data.type == 'patient' && validPatient(request.resource.data.value)) ||
+         (request.resource.data.type == 'entry' && validEntry(request.resource.data.value)) ||
+         (request.resource.data.type == 'stock-item' && validStockItem(request.resource.data.value)) ||
+         (request.resource.data.type == 'stock-movement' && validStockMovement(request.resource.data.value)) ||
+         (request.resource.data.type == 'vaccine-reminder' && validVaccineReminder(request.resource.data.value)));
+    }
+  }
+}
