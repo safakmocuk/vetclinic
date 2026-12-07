@@ -119,6 +119,7 @@ export function ClinicShell({ uid, clinicId, role }: { uid?: string; clinicId?: 
         <span className="breadcrumb">Çalışma alanı <ChevronRight size={14} /> <strong>{moduleId === 'overview' ? 'Modüller' : page}</strong></span>
         <div className="top-actions">
           <button className="sync" onClick={() => uid ? void synchronize() : setInfo(true)} disabled={syncing} title="Eşitleme durumu">{!online ? <CloudOff size={17} /> : syncing ? <RefreshCw size={17} /> : <Cloud size={17} />}<span>{!online ? 'Çevrimdışı' : syncing ? 'Eşitleniyor' : uid ? syncStatus || 'Bağlanıyor' : 'Yerel demo'}</span>{pending > 0 && <b>{pending}</b>}</button>
+          <span className="app-version">Sürüm {import.meta.env.VITE_APP_VERSION}</span>
           <span className="top-avatar" title="Klinik ekibi">VK</span>
         </div>
       </header>
@@ -128,6 +129,6 @@ export function ClinicShell({ uid, clinicId, role }: { uid?: string; clinicId?: 
         <p className="notice" role="status">{notice}</p>
       </main>
     </div>
-    {info && <Modal title="Uygulama bilgisi" close={() => setInfo(false)}><p>Kayıtlar bu cihazın tarayıcı deposuna yazılır. Uygulamayı tarayıcınızın yükleme menüsünden masaüstüne veya ana ekrana ekleyebilirsiniz.</p><p>{uid ? 'İnternet erişimi geri geldiğinde ve uygulama açıkken her 30 saniyede bir Firebase eşitlemesi yapılır.' : 'Demo kayıtları bu tarayıcıda saklanır. Firebase eşitlemesi yapılandırılmış klinik oturumlarında çalışır.'}</p></Modal>}
+    {info && <Modal title="Uygulama bilgisi" close={() => setInfo(false)}><p><strong>Sürüm {import.meta.env.VITE_APP_VERSION}</strong></p><p>Kayıtlar bu cihazın tarayıcı deposuna yazılır. Uygulamayı tarayıcınızın yükleme menüsünden masaüstüne veya ana ekrana ekleyebilirsiniz.</p><p>{uid ? 'İnternet erişimi geri geldiğinde ve uygulama açıkken her 30 saniyede bir Firebase eşitlemesi yapılır.' : 'Demo kayıtları bu tarayıcıda saklanır. Firebase eşitlemesi yapılandırılmış klinik oturumlarında çalışır.'}</p></Modal>}
   </div>;
 }

@@ -90,3 +90,10 @@ dialog::backdrop { background: #16313573; }
   .schedule-summary-icon { width: 29px; height: 29px; }
   .module-previews, .module-directory { grid-template-columns: 1fr; }
 }
+
+.app-version { color: var(--muted); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 550px) {
+  .top-actions { gap: 6px; }
+  .topbar .breadcrumb { min-width: 0; white-space: nowrap; overflow: hidden; }
+  .topbar .breadcrumb strong { overflow: hidden; text-overflow: ellipsis; }
+}

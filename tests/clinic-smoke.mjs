@@ -43,7 +43,22 @@ test('clinic records, scheduling, billing, reports and care plans work offline',
       assert.equal(await page.getByRole('dialog').getByLabel('Hekim', { exact: true }).inputValue(), 'Dr. Deniz Akın');
       await page.getByRole('button', { name: 'Vazgeç', exact: true }).click();
       await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+      const buildVersion = await page.locator('meta[name="vetklinik-version"]').getAttribute('content');
+      assert.match(buildVersion, /^\d+\.\d+\.\d+$/);
+      await page.getByText('Sürüm ' + buildVersion, { exact: true }).waitFor();
+
+      await page.evaluate(async () => {
+        const cacheName = (await caches.keys()).find(key => key.startsWith('vetklinik-shell:'));
+        const cache = await caches.open(cacheName);
+        const saved = await cache.match('/index.html');
+        const html = (await saved.text()).replace('<title>', '<title>Cached test copy · ');
+        await cache.put('/index.html', new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
+      });
+      await page.reload();
+      assert.doesNotMatch(await page.title(), /Cached test copy/);
       await context.setOffline(true);
+      await page.reload();
+      assert.match(await page.title(), /Cached test copy/);
       const click = name => page.getByRole('button', { name, exact: true }).click();
       const owners = async () => {
         await click('Hasta sahipleri');
