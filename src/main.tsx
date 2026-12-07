@@ -11,6 +11,7 @@ import { Avatar } from './modules/patients/ClinicRecords';
 import { demoEvents, formatDate, records } from './model';
 import { OwnerPreferences, reminderInvitation } from './modules/reminders/OwnerPreferences';
 import './style.css';
+import './theme.css';
 
 const clinicId = import.meta.env.VITE_FIREBASE_CLINIC_ID;
 const cloudEnabled = Boolean(clinicId && import.meta.env.VITE_FIREBASE_API_KEY && import.meta.env.VITE_FIREBASE_PROJECT_ID);

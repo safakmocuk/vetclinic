@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, List, Plus, Search, UserPlus } from 'lucide-react';
+import { CalendarDays, CircleCheck, Clock3, DoorOpen, ChevronLeft, ChevronRight, List, Plus, Search, UserPlus } from 'lucide-react';
 import { Modal } from '../../core/Modal';
 import type { ClinicModule, ModuleContext } from '../../core/modules';
 import { formatDate, records, today } from '../../model';
@@ -172,6 +172,16 @@ function AppointmentScreen({ events, ready, persist }: ModuleContext) {
     <div className="page-heading"><div><h1>Randevu takvimi</h1><p>Hekimlerin programını görün ve bir saat seçerek randevu oluşturun.</p></div>
       <div className="tools"><button className="secondary" disabled={!ready || !patients.length} onClick={() => setForm({ walkIn: true })}><UserPlus size={16} /> Randevusuz kabul</button>
       <button className="primary" disabled={!ready || !patients.length} onClick={() => setForm({ walkIn: false })}><Plus size={16} /> Yeni randevu</button></div></div>
+    <div className="schedule-summary" aria-label="Seçilen günün özeti">
+      {[
+        { label: 'Planlanan', count: all.filter(item => item.date === day && item.stage === 'Planlandı').length, icon: CalendarDays, tone: 'planned' },
+        { label: 'Klinikte', count: all.filter(item => item.date === day && (item.stage === 'Geldi' || item.stage === 'Muayenede')).length, icon: Clock3, tone: 'arrived' },
+        { label: 'Tamamlanan', count: all.filter(item => item.date === day && item.stage === 'Tamamlandı').length, icon: CircleCheck, tone: 'completed' },
+        { label: 'Kapalı zaman', count: blocks.filter(item => item.value.date === day).length, icon: DoorOpen, tone: 'unavailable' },
+      ].map(({ label, count, icon: Icon, tone }) => <div className={'schedule-summary-item ' + tone} key={label}>
+        <span className="schedule-summary-icon"><Icon size={19} /></span><div><span>{label}</span><strong>{count}</strong></div>
+      </div>)}
+    </div>
     <div className={'schedule-layout' + (daily && upcomingOpen ? ' with-upcoming' : '')}>
     {daily && upcomingOpen && <Upcoming items={upcoming} patients={pets} open={item => setPreviewId(item.id)} />}
     <section className="panel appointment-panel">

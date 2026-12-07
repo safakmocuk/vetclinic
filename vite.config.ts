@@ -13,7 +13,8 @@ export default defineConfig({
       order: 'post',
       handler(_, bundle) {
         const assets = Object.keys(bundle).filter(name => name !== 'index.html').sort();
-        const publicFiles = ['manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+        const publicFiles = ['manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png',
+          'previews/calendar.webp', 'previews/patients.webp', 'previews/care.webp'];
         const hash = createHash('sha256').update(base).update(JSON.stringify(Object.keys(bundle).sort()));
         for (const item of Object.values(bundle)) hash.update(item.type === 'asset' ? item.source : item.code);
         for (const file of publicFiles) hash.update(readFileSync(new URL('./public/' + file, import.meta.url)));

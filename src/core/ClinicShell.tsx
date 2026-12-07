@@ -1,8 +1,9 @@
+import { ModuleOverview, navigationGroups } from './ModuleOverview';
 import { ownerPath } from '../paths';
 import { canWrite, roleLabels } from '../modules/staff/roles';
 import type { StaffRole } from '../modules/staff/roles';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, ChevronRight, CircleHelp, Cloud, CloudOff, Menu, PawPrint, RefreshCw, Smartphone } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, CircleHelp, Cloud, CloudOff, Layers3, Menu, PawPrint, RefreshCw, Smartphone } from 'lucide-react';
 import { Modal } from './Modal';
 import { modules, moduleDemoEvents } from '../modules';
 import type { Event } from '../model';
@@ -92,8 +93,20 @@ export function ClinicShell({ uid, clinicId, role }: { uid?: string; clinicId?: 
     {drawer && <button className="overlay" aria-label="Menüyü kapat" onClick={() => setDrawer(false)} />}
     <aside className={drawer ? 'sidebar open' : 'sidebar'}>
       <button className="brand" onClick={() => navigate(modules[0].id)}><span className="brand-icon"><PawPrint size={22} /></span><span>VetKlinik<small>Klinik yönetimi</small></span></button>
-      <div className="nav-label">ÇALIŞMA ALANI</div>
-      <nav>{modules.map(({id, name, icon: Icon}) => <button key={id} className={moduleId === id ? 'active' : ''} aria-current={moduleId === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={18} />{name}</button>)}</nav>
+      <nav aria-label="Klinik modülleri">
+        <button className={moduleId === 'overview' ? 'active' : ''} aria-current={moduleId === 'overview' ? 'page' : undefined}
+          onClick={() => navigate('overview')}><Layers3 size={18} /> Modüller</button>
+        {navigationGroups.map(group => <div className="sidebar-group" key={group.name}>
+          <div className="nav-label">{group.name}</div>
+          {group.ids.map(id => {
+            const module = modules.find(item => item.id === id);
+            if (!module) return null;
+            const Icon = module.icon;
+            return <button key={id} className={moduleId === id ? 'active' : ''} aria-current={moduleId === id ? 'page' : undefined}
+              onClick={() => navigate(id)}><Icon size={18} />{module.name}</button>;
+          })}
+        </div>)}
+      </nav>
       <div className="sidebar-bottom">
         <a href={ownerPath}><Smartphone size={18} /> Sahip portalı <ArrowUpRight size={14} className="push" /></a>
         <button onClick={() => { setInfo(true); setDrawer(false); }}><CircleHelp size={18} /> Uygulama bilgisi</button>
@@ -103,14 +116,15 @@ export function ClinicShell({ uid, clinicId, role }: { uid?: string; clinicId?: 
     <div className="work">
       <header className="topbar">
         <button className="icon-button mobile-menu" aria-label="Menüyü aç" onClick={() => setDrawer(true)}><Menu size={22} /></button>
-        <span className="breadcrumb">Klinik <ChevronRight size={14} /> <strong>{page}</strong></span>
+        <span className="breadcrumb">Çalışma alanı <ChevronRight size={14} /> <strong>{moduleId === 'overview' ? 'Modüller' : page}</strong></span>
         <div className="top-actions">
           <button className="sync" onClick={() => uid ? void synchronize() : setInfo(true)} disabled={syncing} title="Eşitleme durumu">{!online ? <CloudOff size={17} /> : syncing ? <RefreshCw size={17} /> : <Cloud size={17} />}<span>{!online ? 'Çevrimdışı' : syncing ? 'Eşitleniyor' : uid ? syncStatus || 'Bağlanıyor' : 'Yerel demo'}</span>{pending > 0 && <b>{pending}</b>}</button>
           <span className="top-avatar" title="Klinik ekibi">VK</span>
         </div>
       </header>
       <main className="content">
-        <Screen key={moduleId} events={events} role={role} clinicId={uid ? clinicId : undefined} ready={ready} persist={persist} />
+        {moduleId === 'overview' ? <ModuleOverview modules={modules} open={navigate} demo={!uid} /> :
+          <Screen key={moduleId} events={events} role={role} clinicId={uid ? clinicId : undefined} ready={ready} persist={persist} />}
         <p className="notice" role="status">{notice}</p>
       </main>
     </div>
