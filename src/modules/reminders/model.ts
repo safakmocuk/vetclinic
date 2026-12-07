@@ -1,3 +1,4 @@
+import { ownerPath } from '../../paths';
 export const careKinds = ['Aşı', 'İç parazit', 'Dış parazit'] as const;
 export type CareKind = typeof careKinds[number];
 
@@ -17,5 +18,5 @@ export type ReminderEvent = { type: 'vaccine-reminder'; value: VaccineReminder }
 
 export function ownerLink(clinic: string, id: string, code: string) {
   const params = new URLSearchParams({ clinic, id, code });
-  return location.origin + '/sahip#' + params;
+  return location.origin + ownerPath + '#' + params;
 }

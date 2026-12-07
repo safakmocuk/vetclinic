@@ -1,3 +1,4 @@
+import { ownerPath } from '../paths';
 import { canWrite, roleLabels } from '../modules/staff/roles';
 import type { StaffRole } from '../modules/staff/roles';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -94,7 +95,7 @@ export function ClinicShell({ uid, clinicId, role }: { uid?: string; clinicId?: 
       <div className="nav-label">ÇALIŞMA ALANI</div>
       <nav>{modules.map(({id, name, icon: Icon}) => <button key={id} className={moduleId === id ? 'active' : ''} aria-current={moduleId === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={18} />{name}</button>)}</nav>
       <div className="sidebar-bottom">
-        <a href="/sahip"><Smartphone size={18} /> Sahip portalı <ArrowUpRight size={14} className="push" /></a>
+        <a href={ownerPath}><Smartphone size={18} /> Sahip portalı <ArrowUpRight size={14} className="push" /></a>
         <button onClick={() => { setInfo(true); setDrawer(false); }}><CircleHelp size={18} /> Uygulama bilgisi</button>
         <div className="profile"><span>VK</span><div><strong>{uid ? 'Klinik ekibi' : 'Örnek Klinik'}</strong><small>{uid ? roleLabels[role ?? 'legacy'] : 'Demo çalışma alanı'}</small></div>{uid && <button className="text-button" onClick={() => { void import('../firebase').then(module => module.logout()).catch(() => setNotice('Oturum kapatılamadı.')); }}>Çıkış</button>}</div>
       </div>

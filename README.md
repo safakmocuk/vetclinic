@@ -102,3 +102,9 @@ Firebase Auth Email/Password etkin olmalı. İlk yönetici için Firestore'da cl
 **clinicMonthlyReport**, Firebase Functions callable protokolünde yönetici hesabıyla erişilebilen bir rapor uç noktasıdır. clinicId ve month alanları gönderilir. Ay biçimi YYYY-AA'dır. Yanıt tahsilat ve gideri kuruş cinsinden, randevu sonuçlarını adet olarak verir. Firebase ID belirteci ve klinikte admin üyeliği gerekir. Dağıtımda firestore:indexes hedefini de yayımlayın. Rapor, 2.000 aylık mali hareket veya 5.000 randevu olayını aşan sorguyu açık hatayla durdurur.
 
 Bulut pilotunda kuralları, rol ayrımını, iki farklı sahip hesabıyla veri izolasyonunu ve gerçek e-posta ile mobil bildirim teslimini test edin. Çevrimdışı klinik iş akışları npm run test:smoke ile çalıştırılır.
+
+## GitHub Pages demo
+
+GitHub Actions'taki **Deploy demo to GitHub Pages** iş akışı, uygulamanın Firebase gerektirmeyen demo sürümünü `/vetclinic/` altında yayımlar. Depo ayarlarında **Settings → Pages → Build and deployment → Source** alanından **GitHub Actions** seçilir. Ardından **Actions → Deploy demo to GitHub Pages → Run workflow** çalıştırılabilir. Dağıtım adresi başarılı çalışmanın **github-pages** ortamında görünür.
+
+Bu sunum statik demo verisi ve tarayıcıdaki yerel kayıtlarla çalışır. Firebase Auth, Firestore eşitlemesi ve sunucu bildirimleri ayrı Firebase dağıtımıyla etkinleşir.

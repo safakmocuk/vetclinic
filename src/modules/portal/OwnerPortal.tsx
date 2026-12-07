@@ -1,3 +1,4 @@
+import { normalizePath, ownerPath } from '../../paths';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { PawPrint } from 'lucide-react';
@@ -126,7 +127,7 @@ export function OwnerPortal({ hash }: { hash: string }) {
       event.preventDefault();
       try {
         const link = new URL(String(new FormData(event.currentTarget).get('link')));
-        if (link.origin !== location.origin || link.pathname !== '/sahip' || !link.hash) throw new Error();
+        if (link.origin !== location.origin || normalizePath(link.pathname) !== normalizePath(ownerPath) || !link.hash) throw new Error();
         location.hash = link.hash;
       } catch { setStatus('Kliniğin paylaştığı VetKlinik bağlantısını girin.'); }
     }}>

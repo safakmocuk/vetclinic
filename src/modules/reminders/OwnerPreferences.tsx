@@ -1,3 +1,4 @@
+import { appBase } from '../../paths';
 import { useState } from 'react';
 import { Bell, BellOff } from 'lucide-react';
 
@@ -31,7 +32,7 @@ export function OwnerPreferences({ invitation }: {
           setStatus('Bildirim izni verilmedi. Cihaz ayarlarından izin verip yeniden deneyebilirsiniz.');
           return;
         }
-        const registration = await navigator.serviceWorker.getRegistration('/');
+        const registration = await navigator.serviceWorker.getRegistration(appBase);
         if (!registration?.active) { setStatus('Bildirim altyapısı hazırlanıyor. Sayfayı yenileyip tekrar deneyin.'); return; }
         const bytes = Uint8Array.from(atob(key.replaceAll('-', '+').replaceAll('_', '/')), character => character.charCodeAt(0));
         const active = await registration.pushManager.getSubscription();

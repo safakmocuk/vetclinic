@@ -1,3 +1,4 @@
+import { ownerPath } from '../../paths';
 import { useEffect, useState } from 'react';
 import { MessageSquare } from 'lucide-react';
 import type { ClinicModule, ModuleContext } from '../../core/modules';
@@ -57,7 +58,7 @@ function PortalAdmin({ events, clinicId }: ModuleContext) {
               vaccines: includeVaccines ? entries.filter(item => item.patientId === patient.id && item.kind === 'Aşı').map(item => item.date) : [],
             });
             if (!result.data.invite) { setNotice('Sahip özeti güncellendi.'); return; }
-            const url = new URL('/sahip', location.origin);
+            const url = new URL(ownerPath, location.origin);
             url.hash = new URLSearchParams({ share: result.data.shareId, invite: result.data.invite }).toString();
             setLink(url.toString());
           })}>Paylaş / güncelle</button>

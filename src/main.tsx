@@ -1,3 +1,4 @@
+import { appBase, normalizePath, ownerPath } from './paths';
 import type { StaffRole } from './modules/staff/roles';
 import { OwnerPortal } from './modules/portal/OwnerPortal';
 import { useEffect, useState } from 'react';
@@ -36,7 +37,7 @@ function OwnerDemo() {
   const [petId, setPetId] = useState(demoPets[0]?.id);
   const pet = demoPets.find(item => item.id === petId);
   return <main className="portal">
-    <a className="back" href="/"><ArrowLeft size={16} /> Klinik paneli</a>
+    <a className="back" href={appBase}><ArrowLeft size={16} /> Klinik paneli</a>
     <div className="portal-brand"><span className="brand-icon"><PawPrint /></span><span className="tag">Örnek görünüm</span></div>
     <h1>Evcil hayvanım</h1>
     <p>Randevularınızı ve ziyaret geçmişinizi görüntüleyin.</p>
@@ -65,7 +66,7 @@ function StaffWorkspace({ uid }: { uid: string }) {
   if (error || role === null) return <main className="portal">
     <h1>Klinik erişimi</h1><p>{error ? 'Personel üyeliği doğrulanamadı.' : 'Bu hesap için klinik üyeliği bulunamadı.'}</p>
     <button className="secondary" onClick={() => void import('./firebase').then(api => api.logout())}>Çıkış yap</button>
-    <a href="/sahip">Sahip portalı</a>
+    <a href={ownerPath}>Sahip portalı</a>
   </main>;
   if (!role) return <main className="portal">Personel üyeliği doğrulanıyor…</main>;
   return <ClinicShell uid={uid} clinicId={clinicId} role={role} />;
@@ -76,7 +77,7 @@ function App() {
   const [authError, setAuthError] = useState(false);
   const [portalHash, setPortalHash] = useState(location.hash);
   const invitation = reminderInvitation();
-  const ownerPortal = window.location.pathname === '/sahip';
+  const ownerPortal = normalizePath(window.location.pathname) === normalizePath(ownerPath);
   useEffect(() => {
     if (!cloudEnabled || ownerPortal) return;
     let disposed = false;
@@ -101,5 +102,5 @@ function App() {
 
 createRoot(document.getElementById('root')!).render(<App />);
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => { void navigator.serviceWorker.register('/sw.js').catch(console.error); });
+  window.addEventListener('load', () => { void navigator.serviceWorker.register(appBase + 'sw.js').catch(console.error); });
 }

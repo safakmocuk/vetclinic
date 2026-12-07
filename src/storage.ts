@@ -1,8 +1,9 @@
+import { appBase } from './paths';
 import { openDB } from 'idb';
 import type { Event } from './model';
 
 type Row = { key: string; scope: string; event: Event; pending: boolean };
-const database = openDB('vetklinik', 1, {
+const database = openDB(appBase === '/' ? 'vetklinik' : 'vetklinik:' + appBase, 1, {
   upgrade(db) {
     db.createObjectStore('events', { keyPath: 'key' }).createIndex('scope', 'scope');
   },
