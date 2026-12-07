@@ -33,6 +33,15 @@ test('clinic records, scheduling, billing, reports and care plans work offline',
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(origin);
+      await page.getByRole('heading', { name: 'Randevu takvimi' }).waitFor();
+      const schedule = page.locator('.schedule-scroll');
+      await schedule.getByText('Dr. Deniz Akın', { exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Ay', exact: true }).click();
+      await page.getByLabel('Aylık randevu takvimi').getByRole('button', { pressed: true }).click();
+      await schedule.getByRole('button', { name: /08:30 · Dr. Deniz Akın · randevu ekle/ }).click();
+      assert.equal(await page.getByRole('dialog').getByLabel('Saat', { exact: true }).inputValue(), '08:30');
+      assert.equal(await page.getByRole('dialog').getByLabel('Hekim', { exact: true }).inputValue(), 'Dr. Deniz Akın');
+      await page.getByRole('button', { name: 'Vazgeç', exact: true }).click();
       await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
       await context.setOffline(true);
       const click = name => page.getByRole('button', { name, exact: true }).click();
@@ -137,14 +146,16 @@ test('clinic records, scheduling, billing, reports and care plans work offline',
         await click('Kaydet');
       }
       await addAppointment('Planlanan kontrol');
-      await page.getByText('Planlanan kontrol', { exact: true }).waitFor();
+      await schedule.getByRole('button', { name: /Planlanan kontrol/ }).waitFor();
       await addAppointment('Çakışan kontrol');
       await page.getByRole('alert').getByText('hekim veya oda dolu', { exact: false }).waitFor();
       await click('Vazgeç');
+      await schedule.getByRole('button', { name: /Planlanan kontrol/ }).click();
       await click('Geldi olarak işaretle');
       await click('Muayenede olarak işaretle');
       await click('Tamamlandı olarak işaretle');
-      await page.getByText('Tamamlandı', { exact: true }).waitFor();
+      await page.getByRole('dialog').getByText('Tamamlandı', { exact: true }).waitFor();
+      await click('Kapat');
 
       await click('Hizmet ve tahsilat');
       await click('Hizmet ekle');

@@ -11,6 +11,6 @@ import { inventoryModule } from './inventory/Inventory';
 import { careCalendarModule, reminderModule } from './reminders/Reminders';
 
 export const modules: [ClinicModule, ...ClinicModule[]] = [
-  patientModules[0], patientModules[1], appointmentModule, ...patientModules.slice(2), clinicalModule, inventoryModule, reminderModule, careCalendarModule, billingModule, portalModule, reportsModule, staffModule,
+  appointmentModule, patientModules[0], patientModules[1], ...patientModules.slice(2), clinicalModule, inventoryModule, reminderModule, careCalendarModule, billingModule, portalModule, reportsModule, staffModule,
 ];
 export const moduleDemoEvents = modules.flatMap(module => module.demoEvents ?? []);
